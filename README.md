@@ -1,2 +1,30 @@
 # Nabeh
-A calm, second-monitor meeting whisperer and silent note-taker.
+
+A quiet helper for your meetings. Keep it open on a second screen during any call (Zoom, Meet, Teams, Slack…). It listens, whispers short tips on what to say next, and takes notes for you.
+
+## Start
+
+```bash
+npm install
+npm run dev
+```
+
+Open **http://localhost:3000** in **Chrome or Edge** and allow the microphone.
+
+You also need an AI model, either:
+- **Ollama** running on your computer (free, local), or
+- an **OpenAI**, **Anthropic** or **OpenRouter** API key.
+
+## Use
+
+- **Settings:** the gear icon (top-right) or **Ctrl/⌘ + .**. Pick your model, paste a key, and add notes you don't want to forget before the meeting.
+- **Tips** fade in on the screen and fade out after ~20 seconds.
+- **Dot (bottom-left):** green = listening, gray = paused, amber = problem (hover to see why). Click it to pause.
+- **Notes** save automatically to `notes/current-meeting.md`. Download them or start a new meeting from Settings.
+- **No meeting?** Turn on **Simulate transcript** in Settings to try it out.
+
+Tip: use speakers, not headphones, so it hears both sides of the call.
+
+## License
+
+[MIT](LICENSE): free to use, change and share.

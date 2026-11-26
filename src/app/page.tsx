@@ -1,0 +1,199 @@
+"use client";
+
+import { AnimatePresence, motion } from "framer-motion";
+import { Moon, Settings2, Sun } from "lucide-react";
+import { useEffect, useState } from "react";
+import SettingsDrawer from "@/components/SettingsDrawer";
+import { useWhisperLoop } from "@/hooks/useWhisperLoop";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+const THEMES = {
+  light: { bg: "#FFFFFF", fg: "#18181B" },
+  dark: { bg: "#09090B", fg: "#FAFAFA" },
+};
+
+export default function Home() {
+  const loop = useWhisperLoop();
+  const [dark, setDark] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const theme = dark ? THEMES.dark : THEMES.light;
+
+  useEffect(() => {
+    try {
+      setDark(localStorage.getItem("nabeh.theme") === "dark");
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("nabeh.theme", dark ? "dark" : "light");
+    } catch {}
+    document.body.style.transition = "background-color 0.6s cubic-bezier(0.22,1,0.36,1)";
+    document.body.style.backgroundColor = theme.bg;
+  }, [dark, theme.bg]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === ".") {
+        e.preventDefault();
+        setDrawer((d) => !d);
+      } else if (e.key === "Escape") setDrawer(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const { status, activity } = loop;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const ago = (t: number | null) => (t ? `${Math.max(0, Math.round((now - t) / 1000))}s ago` : "never");
+
+  // Quiet one-line hint shown only while the canvas has no whisper.
+  const hint =
+    status.kind === "paused"
+      ? "Paused — click the dot to resume."
+      : status.kind === "error"
+        ? status.reason.includes("Screenpipe")
+          ? "Screenpipe isn't running. Switch Audio source to Microphone in settings."
+          : /microphone|browser/i.test(status.reason)
+            ? status.reason
+            : `Couldn't reach the model: ${status.reason}`
+        : activity.thinking
+          ? "Thinking…"
+          : activity.heard === 0
+            ? loop.settings.simulate
+              ? "Simulating a meeting… first cue in a few seconds."
+              : loop.settings.source === "mic"
+                ? "Listening through your microphone… cues will appear here once someone speaks."
+                : "Listening… cues will appear here once someone speaks."
+            : `Listening · ${activity.heard} words heard · ${activity.notesCount} notes saved`;
+  const dot =
+    status.kind === "live"
+      ? { color: "#34D399", title: "Listening — click to pause" }
+      : status.kind === "paused"
+        ? { color: "#A1A1AA", title: "Paused — click to resume" }
+        : { color: "#F59E0B", title: status.reason };
+
+  return (
+    <motion.main
+      className="relative flex h-screen w-screen items-center justify-center overflow-hidden"
+      initial={false}
+      animate={{ backgroundColor: theme.bg, color: theme.fg }}
+      transition={{ duration: 0.6, ease: EASE }}
+    >
+      {/* Whisper */}
+      <div className="max-w-2xl px-8 text-center">
+        <AnimatePresence mode="wait">
+          {loop.whisper && (
+            <motion.p
+              key={loop.whisper.id}
+              className="text-3xl font-light leading-relaxed tracking-tight md:text-4xl"
+              initial={{ opacity: 0, y: 14, filter: "blur(6px)" }}
+              animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+              exit={{ opacity: 0, y: -8, filter: "blur(6px)" }}
+              transition={{ duration: 1.1, ease: EASE }}
+            >
+              {loop.whisper.text}
+            </motion.p>
+          )}
+          {!loop.whisper && (
+            <motion.p
+              key={`hint-${hint}`}
+              className="text-sm tracking-wide"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.4 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.8, ease: EASE }}
+            >
+              {hint}
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </div>
+
+      {/* Status dot */}
+      <button
+        onClick={loop.togglePaused}
+        title={dot.title}
+        aria-label={dot.title}
+        className="group absolute bottom-6 left-6 flex h-6 w-6 items-center justify-center"
+      >
+        <motion.span
+          className="block h-2.5 w-2.5 rounded-full"
+          animate={{
+            backgroundColor: dot.color,
+            scale: status.kind === "live" ? [1, 1.35, 1] : 1,
+            opacity: status.kind === "live" ? [0.9, 0.5, 0.9] : 0.85,
+          }}
+          transition={{
+            backgroundColor: { duration: 0.6, ease: EASE },
+            scale: { duration: 3, repeat: status.kind === "live" ? Infinity : 0, ease: "easeInOut" },
+            opacity: { duration: 3, repeat: status.kind === "live" ? Infinity : 0, ease: "easeInOut" },
+          }}
+        />
+        <span
+          className={`pointer-events-none absolute bottom-7 left-0 w-max max-w-xs rounded-md px-2 py-1 text-left text-xs leading-relaxed opacity-0 transition group-hover:opacity-100 ${
+            status.kind === "error" ? "bg-amber-500/10 text-amber-600" : dark ? "bg-white/10" : "bg-black/5"
+          }`}
+        >
+          {dot.title}
+          <br />
+          Last check {ago(activity.lastCheck)} · {activity.heard} words · notes saved {ago(activity.savedAt)}
+        </span>
+      </button>
+
+      {/* Theme toggle */}
+      <button
+        onClick={() => setDark((d) => !d)}
+        aria-label="Toggle theme"
+        className={`absolute right-6 top-6 flex h-7 w-14 items-center rounded-full border p-1 opacity-30 transition-opacity hover:opacity-100 ${
+          dark ? "justify-end border-white/20" : "justify-start border-black/15"
+        }`}
+      >
+        <motion.span
+          layout
+          layoutId="theme-knob"
+          transition={{ type: "spring", stiffness: 380, damping: 30 }}
+          className="flex h-5 w-5 items-center justify-center rounded-full"
+          style={{ backgroundColor: theme.fg, color: theme.bg }}
+        >
+          {dark ? <Moon size={11} /> : <Sun size={11} />}
+        </motion.span>
+      </button>
+
+      {/* Settings trigger */}
+      <button
+        onClick={() => setDrawer(true)}
+        aria-label="Settings (Ctrl/⌘ + .)"
+        title="Settings (Ctrl/⌘ + .)"
+        className="absolute right-24 top-6 flex h-7 w-7 items-center justify-center opacity-30 transition-opacity hover:opacity-100"
+      >
+        <Settings2 size={17} />
+      </button>
+
+      <SettingsDrawer
+        open={drawer}
+        onClose={() => setDrawer(false)}
+        dark={dark}
+        settings={loop.settings}
+        setSettings={loop.setSettings}
+        context={loop.context}
+        setContext={loop.setContext}
+        markdown={loop.markdown}
+        onDownload={loop.downloadMarkdown}
+        onNewMeeting={loop.newMeeting}
+        statusLine={dot.title}
+        statusError={status.kind === "error"}
+        activityLines={[
+          `Source: ${loop.settings.simulate ? "Simulated transcript" : loop.settings.source === "mic" ? "Browser microphone" : "Screenpipe (localhost:3030)"}`,
+          `Model: ${loop.settings.provider} · ${loop.settings.models[loop.settings.provider]}${activity.thinking ? " · thinking…" : ""}`,
+          `Last check ${ago(activity.lastCheck)} · ${activity.heard} words heard`,
+          `${activity.notesCount} notes · saved to notes/current-meeting.md ${ago(activity.savedAt)}`,
+        ]}
+      />
+    </motion.main>
+  );
+}
