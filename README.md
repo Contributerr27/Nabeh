@@ -25,6 +25,10 @@ You also need an AI model, either:
 
 Tip: use speakers, not headphones, so it hears both sides of the call.
 
+# Screenshot
+<img width="1912" height="1082" alt="Screenshot 2026-11-26 145425" src="https://github.com/user-attachments/assets/3912bc6d-c681-4841-9fbf-e0a9a412626a" />
+
+
 ## License
 
 [MIT](LICENSE): free to use, change and share.
