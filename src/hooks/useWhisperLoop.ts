@@ -221,7 +221,8 @@ export function useWhisperLoop() {
           recentWhispers: sess.whispers.slice(-5),
         }),
       });
-      const data = await res.json();
+      // A crash page or proxy error is not JSON: fall back to {} so the status code shows.
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || data.error) throw new Error(data.error || `LLM ${res.status}`);
       if (myEpoch !== epoch.current) return; // meeting was reset mid-flight
 
