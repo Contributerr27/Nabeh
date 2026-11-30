@@ -221,8 +221,11 @@ export function useWhisperLoop() {
           recentWhispers: sess.whispers.slice(-5),
         }),
       });
-      // A crash page or proxy error is not JSON: fall back to {} so the status code shows.
-      const data = await res.json().catch(() => ({}));
+      // A crash page, proxy error or captive portal is not JSON: put the error in the fallback
+      // so a 200 with a non-JSON body is also reported instead of reaching mergeNotes as {}.
+      const data = await res
+        .json()
+        .catch(() => ({ error: `LLM ${res.status}: response was not JSON` }));
       if (!res.ok || data.error) throw new Error(data.error || `LLM ${res.status}`);
       if (myEpoch !== epoch.current) return; // meeting was reset mid-flight
 
